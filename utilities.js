@@ -108,7 +108,7 @@ const ADDOCU_CONFIG = {
     },
     googleAds: {
       name: 'Google Ads API',
-      baseUrl: 'https://googleads.googleapis.com/v20/customers:listAccessibleCustomers',
+      baseUrl: 'https://googleads.googleapis.com/v26/customers:listAccessibleCustomers',
       testEndpoint: '/customers:listAccessibleCustomers'
     },
     googleMerchantCenter: {

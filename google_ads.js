@@ -166,15 +166,15 @@ function getGoogleAdsCampaigns(customerId, authConfig) {
       campaign.name,
       campaign.status,
       campaign.advertising_channel_type,
-      campaign.start_date,
-      campaign.end_date,
+      campaign.start_date_time,
+      campaign.end_date_time,
       customer.descriptive_name,
       customer.id
     FROM campaign
     ORDER BY campaign.id
   `;
 
-  const url = `https://googleads.googleapis.com/v20/customers/${customerId}/googleAds:search`;
+  const url = `https://googleads.googleapis.com/v26/customers/${customerId}/googleAds:search`;
 
   try {
     const response = UrlFetchApp.fetch(url, {
@@ -203,8 +203,8 @@ function getGoogleAdsCampaigns(customerId, authConfig) {
       campaignName: row.campaign.name,
       status: row.campaign.status,
       type: row.campaign.advertisingChannelType,
-      startDate: row.campaign.startDate,
-      endDate: row.campaign.endDate
+      startDate: (row.campaign.startDateTime || '').slice(0, 10),
+      endDate: (row.campaign.endDateTime || '').slice(0, 10)
     }));
 
   } catch (e) {
@@ -250,7 +250,7 @@ function getGoogleAdsConversionActions(customerId, authConfig) {
     ORDER BY conversion_action.id
   `;
 
-  const url = `https://googleads.googleapis.com/v20/customers/${customerId}/googleAds:search`;
+  const url = `https://googleads.googleapis.com/v26/customers/${customerId}/googleAds:search`;
 
   try {
     const response = UrlFetchApp.fetch(url, {
@@ -304,7 +304,7 @@ function getGoogleAdsAudiences(customerId, authConfig) {
     ORDER BY user_list.id
   `;
 
-  const url = `https://googleads.googleapis.com/v20/customers/${customerId}/googleAds:search`;
+  const url = `https://googleads.googleapis.com/v26/customers/${customerId}/googleAds:search`;
 
   try {
     const response = UrlFetchApp.fetch(url, {
