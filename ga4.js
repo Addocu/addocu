@@ -256,7 +256,7 @@ function getGA4AccountsAndProperties() {
     }
 
     // Get accounts using REST API
-    const accountsUrl = 'https://analyticsadmin.googleapis.com/v1alpha/accounts?pageSize=200';
+    const accountsUrl = 'https://analyticsadmin.googleapis.com/v1beta/accounts?pageSize=200';
     const accountsResponse = fetchWithRetry(accountsUrl, options, 'GA4-Accounts');
 
     if (!accountsResponse.accounts || accountsResponse.accounts.length === 0) {
@@ -268,7 +268,7 @@ function getGA4AccountsAndProperties() {
     for (const account of accountsResponse.accounts) {
       try {
         // Get properties using REST API
-        const propertiesUrl = `https://analyticsadmin.googleapis.com/v1alpha/properties?filter=parent:${account.name}&pageSize=200`;
+        const propertiesUrl = `https://analyticsadmin.googleapis.com/v1beta/properties?filter=parent:${account.name}&pageSize=200`;
         const propertiesResponse = fetchWithRetry(propertiesUrl, options, 'GA4-Properties');
 
         if (propertiesResponse.properties) {
@@ -328,15 +328,15 @@ function getGA4SubResources(properties, resourceType, processor) {
       // Determine URL and resource key based on type
       switch (resourceType) {
         case 'customDimensions':
-          url = `https://analyticsadmin.googleapis.com/v1alpha/${property.name}/customDimensions?pageSize=200`;
+          url = `https://analyticsadmin.googleapis.com/v1beta/${property.name}/customDimensions?pageSize=200`;
           resourceKey = 'customDimensions';
           break;
         case 'customMetrics':
-          url = `https://analyticsadmin.googleapis.com/v1alpha/${property.name}/customMetrics?pageSize=200`;
+          url = `https://analyticsadmin.googleapis.com/v1beta/${property.name}/customMetrics?pageSize=200`;
           resourceKey = 'customMetrics';
           break;
         case 'dataStreams':
-          url = `https://analyticsadmin.googleapis.com/v1alpha/${property.name}/dataStreams?pageSize=200`;
+          url = `https://analyticsadmin.googleapis.com/v1beta/${property.name}/dataStreams?pageSize=200`;
           resourceKey = 'dataStreams';
           break;
         default:
@@ -372,10 +372,10 @@ function fetchGA4ChangeHistory(properties, processor) {
 
   for (const { property, account } of properties) {
     try {
-      // POST request to searchChangeHistoryEvents - using v1alpha for consistency
+      // POST request to searchChangeHistoryEvents (stable in v1beta)
       // Note: The endpoint is on the account resource, not property. We filter by property in the payload.
       const accountId = account.name.split('/').pop();
-      const url = `https://analyticsadmin.googleapis.com/v1alpha/accounts/${accountId}:searchChangeHistoryEvents`;
+      const url = `https://analyticsadmin.googleapis.com/v1beta/accounts/${accountId}:searchChangeHistoryEvents`;
 
       const payload = {
         property: property.name, // Filter by specific property

@@ -78,7 +78,7 @@ const ADDOCU_CONFIG = {
   apis: {
     ga4: {
       name: 'Google Analytics 4 Admin API',
-      baseUrl: 'https://analyticsadmin.googleapis.com/v1alpha',
+      baseUrl: 'https://analyticsadmin.googleapis.com/v1beta',
       testEndpoint: '/accounts'
     },
     gtm: {
@@ -93,7 +93,7 @@ const ADDOCU_CONFIG = {
     },
     searchConsole: {
       name: 'Google Search Console API',
-      baseUrl: 'https://www.googleapis.com/webmasters/v3',
+      baseUrl: 'https://searchconsole.googleapis.com/v1',
       testEndpoint: '/sites'
     },
     youtube: {

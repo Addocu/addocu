@@ -214,7 +214,7 @@ function forceAllPermissions() {
 
     // Step 3: External Request (APIs)
     ui.alert('🔄 Step 3/5', 'Verifying external API permissions...', ui.ButtonSet.OK);
-    UrlFetchApp.fetch('https://www.googleapis.com/analytics/v3/management/accounts', {
+    UrlFetchApp.fetch('https://analyticsadmin.googleapis.com/v1beta/accounts?pageSize=1', {
       method: 'GET',
       headers: {
         'Authorization': `Bearer ${token}`

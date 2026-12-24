@@ -49,14 +49,6 @@ function syncGMCCore() {
 
     for (const account of accounts) {
       const accountId = account.accountId;
-      const accountName = account.name; // Format: accounts/{account}
-
-      // Try to register GCP for this account (ignore error if already registered)
-      try {
-        registerGCP(accountName, auth.authUser);
-      } catch (e) {
-        logEvent('GMC', `Note: GCP registration for ${accountId}: ${e.message}`);
-      }
 
       // Get Data Sources
       try {
@@ -154,26 +146,6 @@ function listGMCAccounts() {
 
   const response = fetchWithRetry(url, options, 'GMC-Accounts');
   return response.accounts || [];
-}
-
-/**
- * Registers the Google Cloud Project for a specific account.
- * @param {string} accountName - Format: accounts/{account}
- * @param {string} developerEmail - The developer email.
- * @returns {Object} Response from API.
- */
-function registerGCP(accountName, developerEmail) {
-  const auth = getAuthConfig('googleMerchantCenter');
-  const url = `https://merchantapi.googleapis.com/accounts/v1/${accountName}/developerRegistration:registerGcp`;
-  const options = {
-    method: 'POST',
-    headers: auth.headers,
-    payload: JSON.stringify({ developerEmail: developerEmail }),
-    contentType: 'application/json',
-    muteHttpExceptions: true
-  };
-
-  return fetchWithRetry(url, options, 'GMC-RegisterGCP');
 }
 
 /**

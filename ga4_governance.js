@@ -106,12 +106,12 @@ function fetchAllUserAccess(accounts) {
     for (const account of accounts) {
         // 1. Account Level Access
         try {
-            const accUsersUrl = `https://analyticsadmin.googleapis.com/v1alpha/${account.path}/userLinks?pageSize=200`;
+            const accUsersUrl = `https://analyticsadmin.googleapis.com/v1alpha/${account.path}/accessBindings?pageSize=200`;
             const accResponse = fetchWithRetry(accUsersUrl, options, 'GA4-Account-Users');
 
-            if (accResponse.userLinks) {
-                for (const link of accResponse.userLinks) {
-                    allRecords.push(processUserRecord(link, account, null, 'Account'));
+            if (accResponse.accessBindings) {
+                for (const binding of accResponse.accessBindings) {
+                    allRecords.push(processUserRecord(binding, account, null, 'Account'));
                 }
             }
         } catch (e) {
@@ -121,12 +121,12 @@ function fetchAllUserAccess(accounts) {
         // 2. Property Level Access
         for (const property of account.properties) {
             try {
-                const propUsersUrl = `https://analyticsadmin.googleapis.com/v1alpha/${property.path}/userLinks?pageSize=200`;
+                const propUsersUrl = `https://analyticsadmin.googleapis.com/v1alpha/${property.path}/accessBindings?pageSize=200`;
                 const propResponse = fetchWithRetry(propUsersUrl, options, 'GA4-Property-Users');
 
-                if (propResponse.userLinks) {
-                    for (const link of propResponse.userLinks) {
-                        allRecords.push(processUserRecord(link, account, property, 'Property'));
+                if (propResponse.accessBindings) {
+                    for (const binding of propResponse.accessBindings) {
+                        allRecords.push(processUserRecord(binding, account, property, 'Property'));
                     }
                 }
             } catch (e) {
@@ -142,9 +142,9 @@ function fetchAllUserAccess(accounts) {
 /**
  * Processes a raw API user link into a flat record.
  */
-function processUserRecord(link, account, property, scope) {
-    const email = link.emailAddress;
-    const directRoles = link.directRoles || [];
+function processUserRecord(binding, account, property, scope) {
+    const email = binding.user || binding.emailAddress || '';
+    const directRoles = binding.roles || binding.directRoles || [];
 
     // Analyze issues
     const issues = [];
