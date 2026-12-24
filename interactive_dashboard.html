@@ -6,9 +6,9 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Addocu - Analytics Dashboard</title>
-  <link
-    href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap"
-    rel="stylesheet">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@200..800&display=swap" rel="stylesheet">
   <script src="https://cdnjs.cloudflare.com/ajax/libs/apexcharts/3.45.2/apexcharts.min.js"></script>
   <style>
     :root {
@@ -27,8 +27,8 @@
       --surface-hover: #f9fafb;
 
       /* Text Colors */
-      --text-primary: #18181b;
-      --text-secondary: #71717a;
+      --text-primary: #1A1A1A;
+      --text-secondary: #6B6B6B;
       --text-tertiary: #a1a1aa;
       --text-accent: var(--addocu-blue-primary);
 
@@ -39,18 +39,18 @@
       --warning-bg: #fffbeb;
       --error: #ef4444;
       --error-bg: #fef2f2;
-      --info: #3b82f6;
+      --info: var(--addocu-blue-primary);
       --info-bg: #eff6ff;
 
-      /* Chart Colors */
+      /* Chart Colors (aligned to Addocu brand, no purple) */
       --chart-primary: var(--addocu-blue-primary);
-      --chart-secondary: var(--success);
-      --chart-tertiary: var(--warning);
-      --chart-quaternary: #8b5cf6;
-      --chart-quinary: #ec4899;
-      --chart-senary: #06b6d4;
+      --chart-secondary: var(--addocu-blue-light);
+      --chart-tertiary: var(--success);
+      --chart-quaternary: var(--warning);
+      --chart-quinary: #64748b;
+      --chart-senary: #0284c7;
       --chart-septenary: #f97316;
-      --chart-octonary: #6366f1;
+      --chart-octonary: #0d9488;
 
       /* Interactive Elements */
       --border-light: #e4e4e7;
@@ -81,7 +81,7 @@
       --text-primary: #fafafa;
       --text-secondary: #d4d4d8;
       --text-tertiary: #a1a1aa;
-      --text-accent: #60a5fa;
+      --text-accent: #73aaf2;
 
       --success: #22c55e;
       --success-bg: #14532d;
@@ -89,17 +89,17 @@
       --warning-bg: #451a03;
       --error: #ef4444;
       --error-bg: #450a0a;
-      --info: #3b82f6;
+      --info: #73aaf2;
       --info-bg: #1e3a8a;
 
-      --chart-primary: #60a5fa;
-      --chart-secondary: #4ade80;
-      --chart-tertiary: #fbbf24;
-      --chart-quaternary: #a78bfa;
-      --chart-quinary: #f472b6;
+      --chart-primary: #73aaf2;
+      --chart-secondary: #38bdf8;
+      --chart-tertiary: #4ade80;
+      --chart-quaternary: #fbbf24;
+      --chart-quinary: #94a3b8;
       --chart-senary: #22d3ee;
       --chart-septenary: #fb923c;
-      --chart-octonary: #818cf8;
+      --chart-octonary: #2dd4bf;
 
       --border-light: #3f3f46;
       --border-medium: #52525b;
@@ -117,7 +117,7 @@
     }
 
     body {
-      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      font-family: 'Manrope', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
       background: var(--bg-primary);
       color: var(--text-primary);
       min-height: 100vh;
@@ -170,103 +170,44 @@
       }
     }
 
+    ::selection {
+      background: var(--info-bg);
+      color: var(--text-primary);
+    }
+
+    .kpi-value,
+    table {
+      font-variant-numeric: tabular-nums;
+    }
+
     .loader-icon {
-      width: 72px;
-      height: 72px;
-      background: linear-gradient(135deg, var(--loader-bg-primary), var(--loader-bg-secondary));
-      border-radius: 20px;
+      width: 64px;
+      height: 64px;
+      background: linear-gradient(135deg, var(--addocu-blue-primary), var(--addocu-blue-light));
+      border-radius: 16px;
       display: flex;
       align-items: center;
       justify-content: center;
-      margin: 0 auto 24px;
+      margin: 0 auto 20px;
       position: relative;
       overflow: hidden;
-      box-shadow: 0 12px 40px var(--loader-shadow);
-      animation: iconFloat 2.5s ease-in-out infinite;
-    }
-
-    /* Logo colors for different themes */
-    :root {
-      --loader-bg-primary: #1A5DBB;
-      --loader-bg-secondary: #00AEEF;
-      --loader-shadow: rgba(26, 93, 187, 0.12);
-    }
-
-    [data-theme="dark"] {
-      --loader-bg-primary: #4CAF50;
-      --loader-bg-secondary: #8BC34A;
-      --loader-shadow: rgba(76, 175, 80, 0.16);
-    }
-
-    @keyframes iconFloat {
-
-      0%,
-      100% {
-        transform: translateY(0px) scale(1);
-      }
-
-      50% {
-        transform: translateY(-2px) scale(1.02);
-      }
-    }
-
-    .loader-icon::before {
-      content: '';
-      position: absolute;
-      top: 0;
-      left: -100%;
-      width: 100%;
-      height: 100%;
-      background: linear-gradient(90deg,
-          transparent,
-          rgba(255, 255, 255, 0.2),
-          transparent);
-      animation: shimmerWave 2.2s ease-in-out infinite;
-    }
-
-    @keyframes shimmerWave {
-      0% {
-        left: -100%;
-        opacity: 0;
-      }
-
-      50% {
-        opacity: 1;
-      }
-
-      100% {
-        left: 100%;
-        opacity: 0;
-      }
+      box-shadow: var(--shadow-md);
     }
 
     .loader-icon::after {
       content: '';
-      width: 128px;
-      height: 128px;
+      width: 112px;
+      height: 112px;
       background: url('https://raw.githubusercontent.com/Addocu/addocu/main/docs/addocu_logo-removebg-preview-small.png') center/contain no-repeat;
       filter: brightness(0) invert(1);
       z-index: 1;
       position: relative;
-      animation: letterPulse 1.8s ease-in-out infinite;
-    }
-
-    @keyframes letterPulse {
-
-      0%,
-      100% {
-        transform: scale(1);
-      }
-
-      50% {
-        transform: scale(1.05);
-      }
     }
 
     @keyframes textFade {
       from {
         opacity: 0;
-        transform: translateY(8px);
+        transform: translateY(6px);
       }
 
       to {
@@ -278,91 +219,23 @@
     .loader-subtext {
       font-size: 14px;
       color: var(--text-secondary);
-      font-weight: 400;
-      animation: textFade 1s ease-out 0.2s both;
+      font-weight: 500;
+      animation: textFade 0.35s ease-out both;
     }
 
-    /* Vercel-style progress dots */
-    .loader-progress {
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 8px;
-      margin: 24px auto 0;
-      animation: textFade 1s ease-out 0.4s both;
-    }
-
-    .progress-dot {
-      width: 6px;
-      height: 6px;
+    .loader-spinner {
+      width: 20px;
+      height: 20px;
+      border: 2px solid var(--border-light);
+      border-top-color: var(--chart-primary);
       border-radius: 50%;
-      background: var(--border-medium);
-      animation: dotPulse 1.4s ease-in-out infinite;
+      margin: 16px auto 0;
+      animation: spin 0.8s linear infinite;
     }
 
-    .progress-dot:nth-child(1) {
-      animation-delay: 0s;
-    }
-
-    .progress-dot:nth-child(2) {
-      animation-delay: 0.2s;
-    }
-
-    .progress-dot:nth-child(3) {
-      animation-delay: 0.4s;
-    }
-
-    .progress-dot:nth-child(4) {
-      animation-delay: 0.6s;
-    }
-
-    .progress-dot:nth-child(5) {
-      animation-delay: 0.8s;
-    }
-
-    @keyframes dotPulse {
-
-      0%,
-      80%,
-      100% {
-        background: var(--border-medium);
-        transform: scale(1);
-      }
-
-      40% {
-        background: var(--chart-primary);
-        transform: scale(1.2);
-      }
-    }
-
-    /* Linear-style subtle wave */
-    .loader-wave {
-      position: absolute;
-      bottom: 20%;
-      left: 50%;
-      transform: translateX(-50%);
-      width: 200px;
-      height: 2px;
-      background: linear-gradient(90deg,
-          transparent,
-          var(--chart-primary),
-          transparent);
-      border-radius: 1px;
-      animation: waveMove 3s ease-in-out infinite;
-      opacity: 0.6;
-    }
-
-    @keyframes waveMove {
-
-      0%,
-      100% {
-        transform: translateX(-50%) scaleX(0.5);
-        opacity: 0.4;
-      }
-
-      50% {
-        transform: translateX(-50%) scaleX(1);
-        opacity: 0.8;
+    @keyframes spin {
+      to {
+        transform: rotate(360deg);
       }
     }
 
@@ -452,19 +325,6 @@
       height: 6px;
       border-radius: 50%;
       background: var(--success);
-      animation: pulse-dot 2s ease-in-out infinite;
-    }
-
-    @keyframes pulse-dot {
-
-      0%,
-      100% {
-        opacity: 1;
-      }
-
-      50% {
-        opacity: 0.5;
-      }
     }
 
     .btn {
@@ -497,8 +357,7 @@
     }
 
     .btn.primary:hover {
-      background: #1348a0;
-      border-color: #1348a0;
+      filter: brightness(0.92);
     }
 
     .btn.success {
@@ -508,8 +367,7 @@
     }
 
     .btn.success:hover {
-      background: #16a34a;
-      border-color: #16a34a;
+      filter: brightness(0.92);
     }
 
     .theme-toggle {
@@ -980,7 +838,7 @@
       }
     }
 
-    .btn:focus {
+    .btn:focus-visible {
       outline: 2px solid var(--chart-primary);
       outline-offset: 2px;
     }
@@ -988,20 +846,12 @@
 </head>
 
 <body data-theme="light">
-  <!-- ELEGANT LOADER - Vercel/Linear Style -->
   <div id="loader">
     <div class="loader-content">
       <div class="loader-icon"></div>
-      <div class="loader-subtext">Initializing analytics dashboard</div>
-      <div class="loader-progress">
-        <div class="progress-dot"></div>
-        <div class="progress-dot"></div>
-        <div class="progress-dot"></div>
-        <div class="progress-dot"></div>
-        <div class="progress-dot"></div>
-      </div>
+      <div class="loader-subtext">Loading analytics dashboard</div>
+      <div class="loader-spinner" role="status" aria-label="Loading"></div>
     </div>
-    <div class="loader-wave"></div>
   </div>
 
   <!-- CLEAN HEADER -->

@@ -317,44 +317,55 @@ function getGA4AccountsAndProperties() {
 }
 
 function getGA4SubResources(properties, resourceType, processor) {
+  const resourceKeys = {
+    customDimensions: 'customDimensions',
+    customMetrics: 'customMetrics',
+    dataStreams: 'dataStreams'
+  };
+  const resourceKey = resourceKeys[resourceType];
+  if (!resourceKey) {
+    throw new Error(`Unsupported resource type: ${resourceType}`);
+  }
+
   const allResources = [];
   const auth = getAuthConfig('ga4');
-  const options = { method: 'GET', headers: auth.headers, muteHttpExceptions: true };
+  const baseOptions = { method: 'GET', headers: auth.headers, muteHttpExceptions: true };
+  // Batch 5 properties per UrlFetchApp.fetchAll call; falls back to fetchWithRetry on 429/5xx.
+  const BATCH_SIZE = 5;
 
-  for (const { property, account } of properties) {
+  for (let i = 0; i < properties.length; i += BATCH_SIZE) {
+    const batch = properties.slice(i, i + BATCH_SIZE);
+    const requests = batch.map(({ property }) => ({
+      url: `https://analyticsadmin.googleapis.com/v1beta/${property.name}/${resourceType}?pageSize=200`,
+      ...baseOptions
+    }));
+
+    let responses;
     try {
-      let url, resourceKey;
-
-      // Determine URL and resource key based on type
-      switch (resourceType) {
-        case 'customDimensions':
-          url = `https://analyticsadmin.googleapis.com/v1beta/${property.name}/customDimensions?pageSize=200`;
-          resourceKey = 'customDimensions';
-          break;
-        case 'customMetrics':
-          url = `https://analyticsadmin.googleapis.com/v1beta/${property.name}/customMetrics?pageSize=200`;
-          resourceKey = 'customMetrics';
-          break;
-        case 'dataStreams':
-          url = `https://analyticsadmin.googleapis.com/v1beta/${property.name}/dataStreams?pageSize=200`;
-          resourceKey = 'dataStreams';
-          break;
-        default:
-          throw new Error(`Unsupported resource type: ${resourceType}`);
-      }
-
-      const response = fetchWithRetry(url, options, `GA4-${resourceType}`);
-
-      if (response[resourceKey]) {
-        for (const item of response[resourceKey]) {
-          allResources.push(processor(item, property, account));
-        }
-      }
-
-      Utilities.sleep(200); // Pause between properties
-
+      responses = UrlFetchApp.fetchAll(requests);
     } catch (e) {
-      logWarning('GA4', `Could not get '${resourceType}' for property ${property.displayName}: ${e.message}`);
+      logWarning('GA4', `Batch fetch failed for '${resourceType}', falling back sequentially: ${e.message}`);
+      responses = null;
+    }
+
+    for (let j = 0; j < batch.length; j++) {
+      const { property, account } = batch[j];
+      const url = requests[j].url;
+      try {
+        let data;
+        if (responses && responses[j].getResponseCode() === 200) {
+          data = JSON.parse(responses[j].getContentText());
+        } else {
+          data = fetchWithRetry(url, baseOptions, `GA4-${resourceType}`);
+        }
+        if (data && data[resourceKey]) {
+          for (const item of data[resourceKey]) {
+            allResources.push(processor(item, property, account));
+          }
+        }
+      } catch (e) {
+        logWarning('GA4', `Could not get '${resourceType}' for property ${property.displayName}: ${e.message}`);
+      }
     }
   }
   return allResources;
