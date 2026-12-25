@@ -222,9 +222,13 @@ function collectDataFromContainers(containers, results) {
 
   for (const container of containers) {
     try {
-      for (const workspace of getGTMWorkspaces(container)) {
+      // Rows are added once every workspace is read, so a failed container leaves none
+      const workspaces = getGTMWorkspaces(container).map(workspace => {
         const resources = getWorkspaceResources(workspace, container);
         logEvent('GTM', `${container.name}/${workspace.name}: ${resources.tags.length} tags, ${resources.variables.length} variables, ${resources.triggers.length} triggers`);
+        return resources;
+      });
+      for (const resources of workspaces) {
         data.tags.push(...resources.tags);
         data.variables.push(...resources.variables);
         data.triggers.push(...resources.triggers);
