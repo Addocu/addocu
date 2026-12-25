@@ -1,25 +1,16 @@
 /**
- * @fileoverview Optimized Batch Logging System.
+ * @fileoverview Buffered logging to the LOGS sheet. Entries can hold user data, so they are not
+ * written to the console, which the developer can read in Cloud Logging.
  */
 
-// =================================================================
-// LOGGER CORE (WITH BUFFER FOR BATCH PROCESSING)
-// =================================================================
-
+// Entries are buffered and written to the sheet in a single call by flush().
 const Logger = {
   buffer: [],
   log: function(level, module, message, details = '') {
-    // Always write to console for real-time debugging.
-    const formattedMessage = `[${module}] ${message} ${details || ''}`;
-    if (level === 'ERROR') console.error(formattedMessage);
-    else if (level === 'WARNING') console.warn(formattedMessage);
-    else console.log(formattedMessage);
-    
-    // Add log to buffer instead of writing immediately to sheet.
     this.buffer.push([new Date(), level, module, message, details]);
   },
   flush: function() {
-    if (this.buffer.length === 0) return; // Do nothing if no logs to write.
+    if (this.buffer.length === 0) return;
     
     try {
       const spreadsheet = SpreadsheetApp.getActiveSpreadsheet();
@@ -29,11 +20,9 @@ const Logger = {
         sheet.getRange(1, 1, 1, 5).setValues([['Timestamp', 'Level', 'Module', 'Message', 'Details']]).setFontWeight('bold');
       }
       
-      // Write all logs from buffer at once. Much faster.
       sheet.getRange(sheet.getLastRow() + 1, 1, this.buffer.length, this.buffer[0].length)
            .setValues(this.buffer);
       
-      // Clear buffer after writing.
       this.buffer = [];
       
     } catch (error) {
@@ -41,10 +30,6 @@ const Logger = {
     }
   }
 };
-
-// =================================================================
-// PUBLIC LOGGING FUNCTIONS (INTERFACE FOR OTHER MODULES)
-// =================================================================
 
 function logEvent(module, message, details) { Logger.log('INFO', module, message, details); }
 function logError(module, message, details) { Logger.log('ERROR', module, message, details); }
@@ -57,18 +42,15 @@ function logSyncEnd(service, recordCount, duration, status) {
 }
 
 /**
- * Flushes all accumulated logs in buffer to spreadsheet.
+ * Writes the buffered entries to the LOGS sheet.
  */
 function flushLogs() {
   Logger.flush();
 }
 
-// =================================================================
-// ADMINISTRATION AND ALERTS UTILITIES
-// =================================================================
-
 /**
- * Cleans log records from LOGS sheet that are older than specified number of days.
+ * Deletes the LOGS entries older than the given number of days.
+ * @param {number=} daysToKeep - Days to keep.
  */
 function cleanupLogs(daysToKeep = 30) {
   flushLogs();
@@ -87,7 +69,7 @@ function cleanupLogs(daysToKeep = 30) {
     cutoffDate.setDate(cutoffDate.getDate() - daysToKeep);
     
     const data = sheet.getDataRange().getValues();
-    const headers = data.shift(); // Remove header row.
+    const headers = data.shift();
     
     const firstRowToKeepIndex = data.findIndex(row => new Date(row[0]) > cutoffDate);
 
@@ -111,20 +93,20 @@ function cleanupLogs(daysToKeep = 30) {
 }
 
 /**
- * Shows user interface to ask how many days of logs to keep.
+ * Asks how many days of logs to keep and deletes the older ones.
  */
 function cleanupLogsUI() {
   const ui = SpreadsheetApp.getUi();
   const response = ui.prompt(
-    'Clean Old Logs',
-    'Enter the number of days of logs you want to keep (e.g. 30). All older records will be deleted.',
+    'Delete old logs',
+    'How many days of logs do you want to keep? Older rows are deleted from the LOGS sheet.',
     ui.ButtonSet.OK_CANCEL
   );
 
   if (response.getSelectedButton() === ui.Button.OK) {
     const days = parseInt(response.getResponseText());
     if (isNaN(days) || days <= 0) {
-      ui.alert('Error', 'Please enter a valid positive number of days.', ui.ButtonSet.OK);
+      ui.alert('Nothing was deleted', 'Enter a number of days greater than 0, for example 30.', ui.ButtonSet.OK);
       return;
     }
     
@@ -132,6 +114,6 @@ function cleanupLogsUI() {
     
     flushLogs(); 
     
-    ui.alert('Success', 'Old log cleanup has finished. Check the "LOGS" sheet to see the result.', ui.ButtonSet.OK);
+    ui.alert('Old logs deleted', `The LOGS sheet keeps the last ${days} days.`, ui.ButtonSet.OK);
   }
 }

@@ -1,44 +1,46 @@
-# Configuration
+# Configuration Guide
 
-Open `Extensions > Addocu > Configure Addocu`. Everything you save goes into `PropertiesService.getUserProperties()` in Apps Script.
+Addocu needs no API key. It reads Google Analytics 4, Google Tag Manager and Looker Studio with the permissions of the Google account that authorizes it.
 
-## OAuth and the old API key field
+## Before you start
 
-Addocu authenticates with `ScriptApp.getOAuthToken()`. There's still an API key box in the sidebar left over from v1, but `getAPIKey()` has no callers anymore, so leave it empty.
+- Use a browser session with a single Google account signed in: a Chrome profile or an incognito window. Google does not support add-ons with several accounts signed in, and the sidebar fails in that case.
+- That account needs read access to the GA4 properties, GTM containers and Looker Studio reports you want to audit.
 
-## Google Ads developer token
+## Configure and run an audit
 
-Google Ads won't work with OAuth alone. You also need a developer token:
+1. In Google Sheets, open **Extensions → Addocu → Configure audit**.
+2. Accept the permissions Google asks for.
+3. Click **Test connections** and check the status of each service.
+4. Choose the services to audit.
+5. Click **Run audit**.
 
-1. In your Google Ads MCC, go to `Tools > API Center`.
-2. Copy the developer token. Test tokens only work on test accounts; production accounts need Basic or Standard access.
-3. Paste it into the sidebar and save.
+You can also run the audit from the menu, with **Run full audit** or the option for a single service.
 
-Queries target Google Ads API v26 (`googleads.googleapis.com/v26`).
+## Filters
 
-## OAuth scopes
+Open **Filters** in the sidebar. Separate values with commas.
 
-All scopes are listed in [appsscript.json](../appsscript.json).
+| Filter | Example | If empty |
+|---|---|---|
+| GA4 properties | `properties/123456789` | All accessible properties |
+| GTM containers | `GTM-XXXXXXX` | All accessible containers |
+| GTM workspaces | `Default Workspace, Marketing Team` | The default workspace of each container |
 
-Read-only scopes:
-- `spreadsheets.currentonly` (only the active spreadsheet)
-- `analytics.readonly` (GA4)
-- `tagmanager.readonly` (GTM)
-- `webmasters.readonly` (Search Console)
-- `youtube.readonly` (YouTube)
-- `bigquery.readonly` (BigQuery)
-- `adsense.readonly` (AdSense)
+The filters and the service selection are saved when you run an audit from the sidebar, and menu audits use them too.
 
-Full scopes (Google doesn't provide a read-only scope for these four):
-- `adwords` (Google Ads)
-- `content` (Merchant Center)
-- `business.manage` (Google Business Profile)
-- `datastudio` (Looker Studio)
+## Generated sheets
 
-Addocu doesn't modify any account. The `POST` requests in those modules are only search/report endpoints.
+| Service | Sheets |
+|---|---|
+| GA4 | `GA4_PROPERTIES`, `GA4_CUSTOM_DIMENSIONS`, `GA4_CUSTOM_METRICS`, `GA4_DATA_STREAMS`, `GA4_KEY_EVENTS`, `GA4_LINKS`, `GA4_AUDIENCES`, `GA4_CHANNEL_GROUPS`, `GA4_CALCULATED_METRICS` |
+| GTM | `GTM_TAGS`, `GTM_VARIABLES`, `GTM_TRIGGERS` |
+| Looker Studio | `LOOKER_STUDIO`, `LOOKER_DATA_SOURCES` |
+| Addocu | `DASHBOARD`, `ACTIVITY_HISTORY`, `LOGS` |
 
-## Permissions and incremental runs
+## Data storage
 
-Viewer (or read-only) access on each property, container, or account is enough. Anything your user can't access gets skipped and written to `LOGS`.
+- Audit results are written only to your spreadsheet.
+- Filters are stored in your Apps Script user properties, separate from those of other users.
 
-After the first run, `sync_state.js` caches state so repeat audits run faster. To pull everything fresh, use `Extensions > Addocu > Force Full Audit (Reset Incremental)` or `Extensions > Addocu > Tools > Clear Sync State`.
+**Next:** [Troubleshooting Guide](troubleshooting.md)

@@ -1,39 +1,44 @@
-# Troubleshooting
+# Troubleshooting Guide
 
-## `PERMISSION_DENIED` or "server error while reading from storage"
+## "Authorization is required to perform that action" or "PERMISSION_DENIED"
 
-Almost always caused by having Chrome logged into one Google account and Google Sheets open in another.
+**Typical sign:** the Addocu menu works, but the sidebar or the dashboard buttons fail.
 
-1. Check the profile picture in the top right of Chrome and compare it with the account icon inside Sheets.
-2. If they don't match, sign out of extra accounts or open a separate Chrome profile with only the account you want to audit with.
-3. Reload the Sheet and run `Extensions > Addocu > Troubleshooting > Verify Accounts (IMPORTANT)`.
+**Likely cause:** several Google accounts are signed in to the same browser session. Google [does not support](https://developers.google.com/apps-script/guides/support/troubleshooting) add-ons in that case.
 
-## `UrlFetchApp.fetch` or "Required permissions not granted"
+**Solution (either one):**
 
-Happens when a scope wasn't accepted during install or a new scope was added later.
+1. Open the spreadsheet in an incognito window, signed in only to the account that uses Addocu.
+2. Use a separate Chrome profile with only that account signed in.
 
-1. Run `Extensions > Addocu > Troubleshooting > Force All Permissions`.
-2. Accept every scope on the consent screen.
-3. If the prompt doesn't show up, revoke Addocu at [myaccount.google.com/permissions](https://myaccount.google.com/permissions), reload the Sheet (or try an incognito window with one account), and authorize again.
+If only one account is signed in, reauthorize the add-on as described below.
 
-## Seeing which APIs fail
+## "You do not have permission to call UrlFetchApp.fetch" or missing permissions
 
-Run `Extensions > Addocu > Tools > Test Connections` (or `Troubleshooting > Simplified Diagnostics`). Exact HTTP status codes and API errors end up in the `LOGS` tab.
+**Cause:** some permissions were not accepted.
 
-## Google Ads 401, 403, or empty tabs
+**Solution:** go to **Extensions → Addocu → Troubleshooting → Reauthorize permissions** and accept everything Google asks for.
 
-- Check that your developer token is saved in `Configure Addocu`.
-- Test tokens only work on Google Ads test accounts; live accounts need Basic or Standard access.
-- Look at `LOGS` for the exact message from `googleads.googleapis.com/v26`.
+If it still fails, revoke the access and grant it again:
 
-## Empty `GA4_CHANGE_HISTORY` tab
+1. Open [your Google Account connections](https://myaccount.google.com/connections).
+2. Find **Addocu** and remove its access.
+3. Run **Extensions → Addocu → Audit GA4** and accept the permissions.
 
-Either nothing changed in the property over the last 30 days, or your user doesn't have account-level Viewer access (some change history calls require access at the GA4 account level, not just the property).
+## A service returns no data
 
-## GTM variable shows as "Unused" even though it's used
+1. Check that the account can open that property, container or report in Google's own interface.
+2. Clear the filters in **Filters** and run the audit again.
+3. Run **Extensions → Addocu → Troubleshooting → Test connections**.
+4. Read the `LOGS` sheet for the exact error.
 
-The check looks for `{{Variable Name}}` in tag, trigger, and variable parameters. If a variable name is assembled dynamically in Custom JS or Custom HTML, it won't catch it.
+On a managed Google Workspace account, an administrator may also have restricted third-party add-ons.
 
-## 6-minute Apps Script timeout
+## Contact support
 
-Apps Script kills any execution at 6 minutes. On big accounts, run single-product audits (`Audit GA4`, `Audit GTM`, etc.) instead of `Audit Complete Stack`, and narrow the BigQuery date range in the sidebar before running BQ checks.
+Write to hello@addocu.com with:
+
+- The exact error message and the menu option or button that caused it
+- Whether more than one Google account is signed in to the browser
+- Account type: personal or Google Workspace
+- The related rows of the `LOGS` sheet

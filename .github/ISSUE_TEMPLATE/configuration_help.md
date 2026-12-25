@@ -39,24 +39,16 @@ Paste exact error messages here
 **What configuration steps have you completed?**
 - [ ] Installed Addocu from Google Workspace Marketplace
 - [ ] Opened Google Sheets and found Addocu in Extensions menu
-- [ ] Went to Extensions > Addocu > Configure
-- [ ] Entered Google Cloud API Key
+- [ ] Went to Extensions > Addocu > Configure audit
 - [ ] Clicked "Test Connection"
 - [ ] Saved configuration
 - [ ] Attempted to run audit
 
 ## 🔍 Test Results
-**API Connection Test Results (Extensions > Addocu > Configure > Test Connection):**
+**API Connection Test Results (Extensions > Addocu > Configure audit > Test Connection):**
 - **Google Analytics Admin API:** [✅ Connected/❌ Failed/⏳ Not Tested]
 - **Google Tag Manager API:** [✅ Connected/❌ Failed/⏳ Not Tested]
 - **Looker Studio API:** [✅ Connected/❌ Failed/⏳ Not Tested]
-
-## 🔑 API Key Information
-**About your Google Cloud API Key (don't share the actual key):**
-- **Google Cloud Project:** [New project created/Existing project]
-- **APIs Enabled:** [Which Google APIs did you enable?]
-- **Key Restrictions:** [Any IP or application restrictions set?]
-- **Key Creation Date:** [When was the API key created?]
 
 ## 🔐 Authorization Status
 **Permission Authorization:**

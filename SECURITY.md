@@ -55,12 +55,6 @@ We take security vulnerabilities seriously. If you discover a security issue, pl
 - Regularly review your Google Workspace marketplace installs
 - Monitor your Google account activity for suspicious behavior
 
-### **🔑 API Key Management:**
-
-- Store your Google Cloud API keys securely
-- Regularly rotate your API keys
-- Use least-privilege access principles for your Google Cloud projects
-
 ### **📊 Data Privacy:**
 
 - Addocu processes your data locally within Google's infrastructure

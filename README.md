@@ -1,66 +1,78 @@
 # Addocu
 
-Google Sheets add-on to dump your GA4, GTM, Looker Studio, and other Google marketing configs into tabs so you don't have to click through ten admin panels every time you audit a client account.
+[![License: CC BY-NC-SA 4.0](https://img.shields.io/badge/License-CC%20BY--NC--SA%204.0-lightgrey.svg)](https://creativecommons.org/licenses/by-nc-sa/4.0/)
 
-<p align="center"><img src="docs/addocu_logo.png" alt="Addocu" width="180"></p>
+<p align="center"><img src="docs/addocu_logo_badge.png" alt="Addocu" width="360"></p>
 
-## Sheets it creates
+Addocu is a free Google Sheets add-on that lists the configuration of your Google Analytics 4, Google Tag Manager and Looker Studio accounts in a spreadsheet. Use it to document a setup, review one you have inherited, or compare it with an earlier audit.
 
-| Product | Tabs |
+I built it after losing too many hours to documenting accounts by hand.
+
+Addocu is in open beta and available on the [Google Workspace Marketplace](https://workspace.google.com/marketplace/app/addocu/322419218610).
+
+## What it audits
+
+Google Analytics 4: properties with their data retention settings, data streams, custom dimensions and metrics, key events, audiences, channel groups, calculated metrics, and links to other products.
+
+Google Tag Manager: tags, triggers and variables in the workspaces you choose. Each tag is listed with its status, consent settings and triggers. Addocu also marks the triggers and variables that nothing uses.
+
+Looker Studio: reports and data sources, with owner, dates and URL.
+
+The dashboard shows the totals for each service, how the counts change between audits, and what to review: tags without a trigger, paused tags, unused triggers and variables, GA4 properties with two-month data retention, and web streams with enhanced measurement off. You can export its data as JSON.
+
+## Get started
+
+You need read access to the accounts you want to audit, and a browser session with a single Google account signed in. Google does not support add-ons when several accounts are signed in, so use a separate Chrome profile or an incognito window if you have more than one.
+
+1. Install Addocu from the [Marketplace](https://workspace.google.com/marketplace/app/addocu/322419218610) and accept the permissions.
+2. In a Google Sheet, open Extensions > Addocu > Configure audit.
+3. Click Test connections, then Run audit.
+
+Each type of element gets its own sheet, such as `GA4_PROPERTIES`, `GTM_TAGS` or `LOOKER_STUDIO`. The [configuration guide](docs/configuration.md) lists all of them and explains the filters. For errors, see the [troubleshooting guide](docs/troubleshooting.md).
+
+## Permissions and data
+
+Addocu uses the permissions of the account that authorizes it. You do not need an API key.
+
+| Permission | Used for |
 |---|---|
-| Google Analytics 4 | `GA4_PROPERTIES`, `GA4_DATA_STREAMS`, `GA4_CUSTOM_DIMENSIONS`, `GA4_CUSTOM_METRICS`, `GA4_CHANGE_HISTORY` (30 days) |
-| Google Tag Manager | `GTM_TAGS`, `GTM_TRIGGERS`, `GTM_VARIABLES` (flags unused variables) |
-| Looker Studio | `LOOKER_STUDIO` (reports and data sources) |
-| Search Console | `GSC_SITES`, `GSC_SITEMAPS` |
-| YouTube | `YOUTUBE_CHANNELS`, `YOUTUBE_PLAYLISTS` |
-| Google Ads | `GOOGLE_ADS_CAMPAIGNS`, `GOOGLE_ADS_CONVERSIONS`, `GOOGLE_ADS_AUDIENCES` |
-| Business Profile | `GBP_ACCOUNTS`, `GBP_LOCATIONS` |
-| Merchant Center | `GMC_ACCOUNTS`, `GMC_DATA_SOURCES`, `GMC_PRODUCTS` (sample) |
-| BigQuery | `BQ_DATASETS`, `BQ_GA4_TABLES`, `BQ_GA4_EXPORT_LINKS` |
-| AdSense | `ADSENSE_ACCOUNTS`, `ADSENSE_SITES`, `ADSENSE_ADUNITS` |
+| Google Sheets (current spreadsheet only) | Write the audit sheets |
+| Google Analytics (read only) | Read the GA4 configuration |
+| Google Tag Manager (read only) | Read tags, triggers and variables |
+| Looker Studio | List reports and data sources |
+| External requests | Call the Google APIs |
+| Script storage | Save your filters and service selection |
+| Email address | Identify the account in the account check and the log |
 
-It also writes a `DASHBOARD` tab, a `LOGS` tab with API errors, and an HTML view under `Extensions > Addocu > Interactive Dashboard`. Runs after the first one are incremental; use `Force Full Audit (Reset Incremental)` if you want to pull everything from scratch.
+Addocu only sends read requests to these services and never changes their configuration. The results are written to your spreadsheet. The code runs in Google Apps Script, and there is no Addocu server.
 
-There are also two extra menus in the repo, free for everyone even though a few items still say `(PRO)` in the menu text:
-- BigQuery checks on a GA4 export (`BQ_ANOMALIES`, `BQ_PARAM_HEALTH`, `BQ_DATA_INVENTORY`, `CONFIG_AUDIT`).
-- Governance checks (`GA4_USER_ACCESS`, `BQ_ZOMBIE_HUNTER`).
+## Development
 
-## How to install
+Addocu is written in Google Apps Script. The [installation guide](docs/installation.md#install-from-source) explains how to run it from source.
 
-Marketplace version: install [Addocu from Google Workspace Marketplace](https://workspace.google.com/marketplace/app/addocu/322419218610), open a spreadsheet, then go to `Extensions > Addocu > Configure Addocu`.
+| File | Contents |
+|---|---|
+| `appsscript.json` | Manifest and OAuth scopes |
+| `coordinator.js` | Menu, sidebar and full audit |
+| `ga4.js`, `gtm.js`, `looker_studio.js` | One audit per service |
+| `utilities.js` | Authentication, requests with retries, and sheet writing |
+| `dashboard.js`, `dashboard_functions.js` | `DASHBOARD` sheet and dashboard data |
+| `diagnostics.js`, `auth_recovery.js`, `permission_recovery.js` | Connection tests and permission errors |
+| `logging.js` | `LOGS` sheet |
+| `configuration.html`, `interactive_dashboard.html` | Sidebar and dashboard |
 
-Self-hosted with [clasp](https://github.com/google/clasp):
+Run the tests with `node --test`. To contribute, read [CONTRIBUTING.md](CONTRIBUTING.md).
 
-```bash
-git clone https://github.com/Addocu/addocu.git
-cd addocu
-clasp create --type sheets --title Addocu
-clasp push
-```
+## Planned
 
-More in [docs/installation.md](docs/installation.md).
+Google Ads, Search Console, BigQuery, scheduled audits, change alerts and AI analysis are planned for Addocu Pro, a separate paid product. This add-on will stay free.
 
-## Things that trip people up
+## License
 
-- **Same Google account in Chrome and Sheets.** If Chrome is logged into one profile and Sheets into another, Apps Script throws `PERMISSION_DENIED`. See [docs/troubleshooting.md](docs/troubleshooting.md).
-- **Ignore the API key box.** The sidebar still has an old Google Cloud API key input, but `getAPIKey()` isn't called anywhere. Leave it blank; everything uses OAuth.
-- **Google Ads needs a developer token.** Grab it from your MCC under `Tools > API Center` and paste it in the sidebar ([docs/configuration.md](docs/configuration.md)).
-- **Viewer access is enough.** If your account can't see a property or container, Addocu skips it and logs a line in `LOGS`.
+[CC BY-NC-SA 4.0](LICENSE). You can use, share and adapt Addocu, including for client work, if you credit the project and publish your changes under the same license. You cannot sell it or a version of it.
 
-## Scopes and privacy
+## Support
 
-Everything runs in Apps Script inside your own Google account, with no backend server. Settings stay in `PropertiesService.getUserProperties()`.
+Report bugs in [GitHub issues](https://github.com/Addocu/addocu/issues) or write to hello@addocu.com. The website is [addocu.com](https://www.addocu.com).
 
-Addocu only reads data. Four Google APIs (`adwords`, `content`, `business.manage`, `datastudio`) don't have a `.readonly` scope, so Apps Script has to ask for the full one. The `POST` requests in those files are search/query calls only. Full scope list: [appsscript.json](appsscript.json).
-
-## Files
-
-One `.js` file per product at the root (`ga4.js`, `gtm.js`, `google_ads.js`, etc.), plus `coordinator.js` (menus and orchestration), `utilities.js` (auth/HTTP), `sync_state.js` (incremental cache), `bigquery_alerts.js`, `ga4_governance.js`, `configuration.html`, and `interactive_dashboard.html`.
-
-## Contributing and license
-
-PRs and bug reports are welcome, see [CONTRIBUTING.md](CONTRIBUTING.md). Security issues: [SECURITY.md](SECURITY.md).
-
-Licensed under [CC BY-NC-SA 4.0](LICENSE). Use it for yourself or client audits with attribution; don't resell it or derivatives, and keep the same license if you publish changes.
-
-Not affiliated with Google LLC.
+Addocu is not affiliated with Google LLC. Google Analytics, Google Tag Manager, Looker Studio and Google Workspace are trademarks of Google LLC.

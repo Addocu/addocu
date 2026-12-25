@@ -133,8 +133,7 @@ Outstanding contributor gets special recognition in:
 
 - **🐛 Fix bugs** reported in issues
 - **📖 Improve documentation** and add examples
-- **GA4/GTM Deep Auditing**: Improve the recent v3.1.0 diagnostic modules
-- **✨ Add new features** for Search Console, YouTube, or Google Ads
+- **✨ Improve audits** for GA4, GTM or Looker Studio
 - **🔧 Optimize performance** and reduce API calls
 - **🌍 Add translations** for international users
 - **📝 Write tutorials** and use case guides
