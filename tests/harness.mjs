@@ -13,7 +13,7 @@ const isDate = v => Object.prototype.toString.call(v) === '[object Date]';
 const wallTime = d => d.toLocaleString('sv-SE', { timeZone: 'Europe/Madrid' });
 const list = (n, make) => Array.from({ length: n }, (_, i) => make(i + 1));
 
-function fakeApi({ accounts = 2, propertiesPer = 6, items = 3, tags = 8, status = {}, pageSize = 1000, enhancedMeasurement = true }) {
+function fakeApi({ accounts = 2, propertiesPer = 6, items = 3, tags = 8, status = {}, workspaces = 1, pageSize = 1000, enhancedMeasurement = true }) {
   const isAlpha = u => u.includes('/v1alpha/');
   const collections = {
     'admin:accounts': ['accounts', () => list(accounts, i => ({ name: `accounts/${i}`, displayName: `Account ${i}` }))],
@@ -33,7 +33,7 @@ function fakeApi({ accounts = 2, propertiesPer = 6, items = 3, tags = 8, status 
     calculatedMetrics: ['calculatedMetrics', () => [{ name: 'properties/1/calculatedMetrics/x', calculatedMetricId: 'x', displayName: '=SUM(A1)', formula: '{{a}}/{{b}}', metricUnit: 'STANDARD' }]],
     'gtm:accounts': ['account', () => list(accounts, i => ({ accountId: String(i), name: `GTM ${i}` }))],
     containers: ['container', (u) => list(2, i => ({ containerId: /accounts\/(\d+)/.exec(u)[1] + i, publicId: `GTM-C${i}`, name: `site${i}.com` }))],
-    workspaces: ['workspace', (u) => [{ name: 'Default Workspace', path: u.split('/v2/')[1].split('?')[0] + '/1' }]],
+    workspaces: ['workspace', (u) => list(workspaces, i => ({ name: i === 1 ? 'Default Workspace' : `Workspace ${i}`, path: `${u.split('/v2/')[1].split('?')[0]}/${i}` }))],
     tags: ['tag', () => list(tags, i => ({ tagId: String(i), name: `Tag ${i}`, type: 'gaawe', fingerprint: '1768471200000', paused: i % 4 === 0, firingTriggerId: i % 3 ? ['1'] : undefined, parameter: [{ key: 'id', value: '{{Var 1}}' }, { key: 'settings', type: 'list', list: [{ type: 'map', map: [{ key: 'parameter', value: 'a' }, { key: 'parameterValue', value: '1' }] }] }] }))],
     variables: ['variable', () => list(4, i => ({ variableId: String(i), name: `Var ${i}`, type: 'c', fingerprint: '1768471200000' }))],
     triggers: ['trigger', () => list(3, i => ({ triggerId: String(i), name: `Trig ${i}`, type: 'customEvent', fingerprint: '1768471200000', customEventFilter: [{ type: 'equals', parameter: [{ key: 'arg0', value: '{{_event}}' }, { key: 'arg1', value: `ev_${i}` }] }] }))],

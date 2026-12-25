@@ -265,7 +265,7 @@ function formatCellValue(value) {
   if (typeof value === 'object') return JSON.stringify(value);
   const text = value.toString().slice(0, 49999); // Sheets rejects cells over 50,000 characters
   // Audited names come from third parties and must never run as formulas
-  return /^[=+]/.test(text) ? `'${text}` : text;
+  return /^[=+\-@]/.test(text) ? `'${text}` : text;
 }
 
 // =================================================================

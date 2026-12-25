@@ -48,6 +48,19 @@ test('a denied resource is reported, not retried, and does not stop the audit', 
   assert.equal(app.stats.sleepMs, 0);
 });
 
+test('a container with a failed workspace adds no rows', () => {
+  const app = load({ workspaces: 2, status: { 'containers/11/workspaces/2/tags': 403 }, props: { ADDOCU_GTM_WORKSPACES_FILTER: 'Workspace' } });
+  audit(app);
+  assert.equal(counts(app).GTM_TAGS, 48);
+  assert.ok(!column(app, 'GTM_TAGS', 'Container ID').includes('11'));
+});
+
+test('text that Sheets could read as a formula is escaped', () => {
+  const { g } = load();
+  for (const text of ['=A1', '+A1', '-A1', '@A1']) assert.equal(g.formatCellValue(text), `'${text}`);
+  assert.equal(g.formatCellValue('GA4 - purchase'), 'GA4 - purchase');
+});
+
 test('complete audit reports a failed service and keeps its old data', () => {
   const opts = { status: {} };
   const app = load(opts);

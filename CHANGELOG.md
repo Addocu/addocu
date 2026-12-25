@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.2.1] - 2026-12-25
+
+### Changed
+- Sidebar: the list of features planned for Pro matches the website.
+
+### Fixed
+- A Tag Manager container that fails in one workspace no longer leaves partial rows in the sheets.
+- Names that start with `-` or `@` are written as text, like those that start with `=` or `+`.
+
 ## [2.2.0] - 2026-12-25
 
 ### Added
