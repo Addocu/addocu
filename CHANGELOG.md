@@ -67,7 +67,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Migration Guide
 - Automatic migration: v2.1+ automatically handles OAuth2 transition
 - No user action required for existing OAuth2 authorized users
-- Documentation: See `docs/LOOKER_STUDIO_OAUTH2_MIGRATION.md` for detailed migration info
 
 ### Security
 - Enhanced authentication: OAuth2 provides better security than API Keys
