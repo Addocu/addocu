@@ -1,32 +1,33 @@
-# Installation
+# Installation Guide
 
-One rule before you install anything: Chrome and Google Sheets have to be logged into the same Google account. If you have two accounts signed into the same Chrome profile, Apps Script almost always breaks with `PERMISSION_DENIED` or a generic storage error. Use a single-account Chrome profile for the Google user that has access to your GA4/GTM/Ads accounts.
+## Before you start
 
-## Marketplace
+Use a browser session with a single Google account signed in: a Chrome profile or an incognito window. Google [does not support](https://developers.google.com/apps-script/guides/support/troubleshooting) add-ons with several accounts signed in. The account must have read access to the data you want to audit.
 
-1. Open [Addocu on Google Workspace Marketplace](https://workspace.google.com/marketplace/app/addocu/322419218610).
-2. Click Install and accept the OAuth prompt.
-3. Open any Google Sheet and click `Extensions > Addocu > Configure Addocu`.
+## Install from Google Workspace Marketplace
 
-## Self-hosted via clasp
-
-Make sure you have Node.js and `clasp` installed and logged in (`clasp login`).
-
-```bash
-git clone https://github.com/Addocu/addocu.git
-cd addocu
-clasp create --type sheets --title Addocu
-clasp push
-```
-
-Open the new spreadsheet from Drive (or `clasp open --addon`), reload it, and give it a few seconds for `Extensions > Addocu` to show up.
+1. Open the [Google Workspace Marketplace](https://workspace.google.com/marketplace) and search for **Addocu**.
+2. Click **Install**.
+3. Accept all the permissions Google asks for. Without them, some services cannot be audited.
 
 ## First audit
 
-1. Open `Extensions > Addocu > Configure Addocu`.
-2. Leave the old Google Cloud API key field blank. Nothing reads it.
-3. If you want Google Ads, paste your Ads developer token and save.
-4. Run `Extensions > Addocu > Tools > Test Connections` to see which APIs reply.
-5. Run `Extensions > Addocu > Audit Complete Stack`, or pick just the product you need.
+1. Open a Google Sheet and go to **Extensions → Addocu → Configure audit**.
+2. Click **Test connections**.
+3. Click **Run audit** and wait for it to finish.
 
-If permissions fail, try `Extensions > Addocu > Troubleshooting > Verify Accounts (IMPORTANT)` or check [troubleshooting.md](troubleshooting.md).
+See the [Configuration Guide](configuration.md) for filters and the list of generated sheets.
+
+## Install from source
+
+For development. It needs a [standard Google Cloud project](https://developers.google.com/apps-script/guides/cloud-platform-projects) linked to the script.
+
+1. In that project, enable the Google Analytics Admin API, the Tag Manager API and the Looker Studio API, and configure the OAuth consent screen.
+2. Create a project at [script.google.com](https://script.google.com) and link it to the Cloud project in **Project Settings**.
+3. Copy the `.js` and `.html` files and `appsscript.json` into it.
+4. Go to **Deploy → Test deployments** and run the add-on in a test spreadsheet.
+
+## Help
+
+- [Troubleshooting Guide](troubleshooting.md)
+- hello@addocu.com

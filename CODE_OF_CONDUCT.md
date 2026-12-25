@@ -92,7 +92,6 @@ please report it by contacting the community leaders:
 ### **📧 Reporting Channels:**
 
 - **Primary:** <hello@addocu.com>
-- **Alternative:** [GitHub Discussion - Private Message](https://github.com/Addocu/addocu/discussions)
 - **Urgent:** <hello@addocu.com> (for serious violations)
 
 ### **🔒 What We Guarantee:**

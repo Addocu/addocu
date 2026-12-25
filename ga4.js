@@ -1,14 +1,14 @@
 /**
- * @fileoverview Google Analytics 4 Synchronization Module.
+ * @fileoverview Google Analytics 4 audit. Reads the Admin API and writes the GA4_* sheets.
  */
 
 // =================================================================
-// MODULE CONSTANTS AND CONFIGURATION
+// SHEET HEADERS
 // =================================================================
 
 const GA4_PROPERTIES_HEADERS = [
-  'Property Name', 'Property ID', 'Property Path', 'Property Type', 'Account Name', 'Account Path',
-  'Currency Code', 'Time Zone', 'Created Time', 'Update Time', 'Expire Time', 'Industry Category',
+  'Property Name', 'Property ID', 'Property Path', 'Account Name', 'Account Path',
+  'Currency Code', 'Time Zone', 'Created Time', 'Update Time', 'Industry Category',
   'Service Level', 'Analytics URL', 'Streams URL', 'Parent', 'Delete Time',
   'Data Retention', 'Reset User Data', 'Notes'
 ];
@@ -24,209 +24,127 @@ const GA4_METRICS_HEADERS = [
 ];
 const GA4_STREAMS_HEADERS = [
   'Property Name', 'Property ID', 'Stream Name', 'Stream Type', 'Stream ID',
-  'Measurement ID / Package / Bundle', 'Firebase App ID', 'Default URI', 'Stream Created',
-  'Stream Updated', 'Property Created', 'Property Updated', 'Notes'
+  'Measurement ID / Package / Bundle', 'Default URI', 'Stream Created',
+  'Stream Updated', 'Property Created', 'Property Updated', 'Notes',
+  'Enhanced Measurement', 'Enhanced Events'
 ];
-const GA4_CHANGE_HISTORY_HEADERS = [
-  'Change Time', 'Property Name', 'Property ID', 'Actor Email', 'Actor Type',
-  'Action', 'Resource Type', 'Resource Name', 'Changes', 'Notes'
+const GA4_KEY_EVENTS_HEADERS = [
+  'Property Name', 'Property ID', 'Event Name', 'Custom', 'Counting Method',
+  'Deletable', 'Default Value', 'Created Time'
+];
+const GA4_LINKS_HEADERS = [
+  'Property Name', 'Property ID', 'Link Type', 'Target Resource', 'Details', 'Created Time'
+];
+const GA4_AUDIENCES_HEADERS = [
+  'Property Name', 'Property ID', 'Audience Name', 'Audience ID', 'Description',
+  'Membership Days', 'Ads Personalization', 'Exclusion Duration', 'Trigger Event', 'Created Time'
+];
+const GA4_CHANNEL_GROUPS_HEADERS = [
+  'Property Name', 'Property ID', 'Group Name', 'Group ID', 'Description',
+  'Primary', 'System Defined', 'Channels'
+];
+const GA4_CALCULATED_METRICS_HEADERS = [
+  'Property Name', 'Property ID', 'Display Name', 'Metric ID', 'Formula',
+  'Metric Unit', 'Description', 'Restricted Type', 'Invalid Reference'
 ];
 
 // =================================================================
-// SYNCHRONIZATION FUNCTIONS (EXECUTABLE FROM MENU)
+// MENU ACTION
 // =================================================================
 
+/**
+ * Audits GA4 and shows the result in an alert.
+ */
 function syncGA4WithUI() {
   const result = syncGA4Core();
   const ui = SpreadsheetApp.getUi();
   if (result.status === 'SUCCESS') {
     const details = result.details;
-    const body = `Properties: ${details.properties} | Dimensions: ${details.dimensions} | Metrics: ${details.metrics} | Streams: ${details.streams}\n\n` +
-      `Total: ${result.records} elements | Time: ${Math.round(result.duration / 1000)}s\n\n` +
-      `Data written to GA4_PROPERTIES, GA4_CUSTOM_DIMENSIONS, GA4_CUSTOM_METRICS, GA4_DATA_STREAMS.`;
-    ui.alert('GA4 Synchronized', body, ui.ButtonSet.OK);
+    const message = `Properties: ${details.properties}\n` +
+      `Dimensions: ${details.dimensions}\n` +
+      `Metrics: ${details.metrics}\n` +
+      `Data streams: ${details.streams}\n` +
+      `Key events: ${details.keyEvents}\n` +
+      `Links (Google Ads, BigQuery, Firebase): ${details.links}\n` +
+      `Audiences: ${details.audiences}\n` +
+      `Channel groups: ${details.channelGroups}\n` +
+      `Calculated metrics: ${details.calculatedMetrics}\n\n` +
+      (details.failedRequests ? `${details.failedRequests} requests failed and their rows are missing. The LOGS sheet has the details.\n\n` : '') +
+      `Total: ${result.records} elements\n` +
+      `Time: ${Math.round(result.duration / 1000)}s`;
+    ui.alert('GA4 audit complete', message, ui.ButtonSet.OK);
   } else {
-    const body = `Synchronization failed: ${result.error}\n\n` +
-      `Action: Verify that the "Google Analytics Admin API" is enabled in Google Cloud Console and that you have authorized the script.\n\n` +
-      `Details: Check LOGS sheet for more information.`;
-    ui.alert('GA4 Error', body, ui.ButtonSet.OK);
+    ui.alert(
+      'The GA4 audit did not finish',
+      `${result.error}\n\nThe LOGS sheet has the details.`,
+      ui.ButtonSet.OK
+    );
   }
 }
 
 // =================================================================
-// CENTRAL SYNCHRONIZATION LOGIC (REUSABLE)
+// SYNCHRONIZATION
 // =================================================================
 
 /**
- * Main GA4 synchronization function with incremental audit support.
- * Detects if this is first sync (FULL) or subsequent (INCREMENTAL).
- * Uses append strategy for properties and sub-resources.
- *
- * @param {Object} options - Sync options
- * @param {boolean} options.forceFullAudit - Force full audit even if sync state exists
- * @param {boolean} options.incrementalEnabled - Enable incremental sync (default: true)
- * @returns {Object} Sync result
+ * Audits every accessible GA4 property, or only those in the saved filter.
+ * If all the requests for a sheet fail, that sheet keeps its previous data.
+ * @returns {Object} status, records and duration in ms, plus details or error.
  */
-function syncGA4Core(options = {}) {
+function syncGA4Core() {
   const startTime = Date.now();
-  const serviceName = 'ga4';
-  const forceFullAudit = options.forceFullAudit || false;
-  const incrementalEnabled = options.incrementalEnabled !== false;
-
-  const results = { properties: 0, dimensions: 0, metrics: 0, streams: 0, changes: 0 };
+  const results = {};
 
   try {
-    getAuthConfig(serviceName); // Only to verify that the service is enabled
+    logSyncStart('GA4_Complete', getAuthConfig('ga4').authUser);
 
-    // Determine audit mode (FULL or INCREMENTAL)
-    const auditMode = getAuditMode('GA4', 'Properties', forceFullAudit);
-    const isIncremental = incrementalEnabled && auditMode === 'INCREMENTAL';
-    const syncStateGA4 = isIncremental ? getSyncState('GA4', 'Properties') : null;
-    const lastSyncTime = syncStateGA4 ? new Date(syncStateGA4.lastSyncTimestamp) : null;
+    const properties = getGA4AccountsAndProperties();
+    enrichPropertiesWithRetention(properties);
+    results.properties = properties.length;
+    writeDataToSheet('GA4_PROPERTIES', GA4_PROPERTIES_HEADERS, properties.map(p => processGA4Property(p.property, p.account)));
 
-    logSyncStart('GA4_Complete', 'Analytics Admin Service');
-    logEvent('GA4', `Starting ${isIncremental ? 'INCREMENTAL' : 'FULL'} audit...`);
+    let failedRequests = 0;
+    const syncResource = (name, sheetName, headers, type, processor, enrich) => {
+      logEvent('GA4', `Extracting ${type}...`);
+      const { rows, failed } = getGA4SubResources(properties, type, processor, enrich);
+      failedRequests += failed;
+      results[name] = rows.length;
+      if (rows.length === 0 && failed > 0) {
+        logWarning('GA4', `All data for ${sheetName} failed to load. Keeping the previous sheet.`);
+        return;
+      }
+      writeDataToSheet(sheetName, headers, rows);
+    };
 
-    // 1. GET ACCOUNTS AND PROPERTIES
-    logEvent('GA4', `Phase 1: Extracting ${isIncremental ? 'new' : 'all'} accounts and properties...`);
-    let properties = getGA4AccountsAndProperties();
-
-    // Filter by timestamp if incremental
-    if (isIncremental && lastSyncTime) {
-      const newProperties = properties.filter(p => {
-        const createdTime = new Date(p.property.createTime || 0);
-        return createdTime > lastSyncTime;
-      });
-      logEvent('GA4', `Filtered: ${properties.length} total properties → ${newProperties.length} new properties since last sync`);
-      properties = newProperties;
-    }
-
-    if (properties.length > 0) {
-      const processedProperties = properties.map(p => processGA4Property(p.property, p.account));
-      const appendResult = appendNewRecords('GA4_PROPERTIES', processedProperties, {
-        headers: GA4_PROPERTIES_HEADERS
-      });
-      results.properties = appendResult.recordsAppended;
-      logEvent('GA4', `Properties: ${appendResult.status} - ${appendResult.recordsAppended} appended`);
-    } else {
-      logEvent('GA4', 'No new properties to sync');
-    }
-
-    // If incremental and no new properties, skip sub-resources
-    if (isIncremental && properties.length === 0) {
-      logEvent('GA4', 'Skipping sub-resources (no new properties)');
-      recordSyncState('GA4', 'Properties', 0, 'SUCCESS', 'INCREMENTAL');
-      recordSyncState('GA4', 'Dimensions', 0, 'SUCCESS', 'INCREMENTAL');
-      recordSyncState('GA4', 'Metrics', 0, 'SUCCESS', 'INCREMENTAL');
-      recordSyncState('GA4', 'Streams', 0, 'SUCCESS', 'INCREMENTAL');
-      recordSyncState('GA4', 'ChangeHistory', 0, 'SUCCESS', 'INCREMENTAL');
-
-      const duration = Date.now() - startTime;
-      return {
-        records: 0,
-        status: 'SUCCESS',
-        duration: duration,
-        details: results,
-        syncMode: 'INCREMENTAL',
-        message: 'No new properties to sync'
-      };
-    }
-
-    // 2. GET SUB-RESOURCES (only for new/all properties)
-    logEvent('GA4', 'Phase 2: Extracting custom dimensions...');
-    const dimensions = getGA4SubResources(properties, 'customDimensions', processGA4Dimension);
-    if (dimensions.length > 0) {
-      const appendDimResult = appendNewRecords('GA4_CUSTOM_DIMENSIONS', dimensions, {
-        headers: GA4_DIMENSIONS_HEADERS
-      });
-      results.dimensions = appendDimResult.recordsAppended;
-      logEvent('GA4', `Dimensions: ${appendDimResult.status} - ${appendDimResult.recordsAppended} appended`);
-    }
-
-    logEvent('GA4', 'Phase 3: Extracting custom metrics...');
-    const metrics = getGA4SubResources(properties, 'customMetrics', processGA4Metric);
-    if (metrics.length > 0) {
-      const appendMetResult = appendNewRecords('GA4_CUSTOM_METRICS', metrics, {
-        headers: GA4_METRICS_HEADERS
-      });
-      results.metrics = appendMetResult.recordsAppended;
-      logEvent('GA4', `Metrics: ${appendMetResult.status} - ${appendMetResult.recordsAppended} appended`);
-    }
-
-    logEvent('GA4', 'Phase 4: Extracting data streams...');
-    const streams = getGA4SubResources(properties, 'dataStreams', processGA4Stream);
-    if (streams.length > 0) {
-      const appendStreamResult = appendNewRecords('GA4_DATA_STREAMS', streams, {
-        headers: GA4_STREAMS_HEADERS
-      });
-      results.streams = appendStreamResult.recordsAppended;
-      logEvent('GA4', `Streams: ${appendStreamResult.status} - ${appendStreamResult.recordsAppended} appended`);
-    }
-
-    // 3. GET CHANGE HISTORY (Phase 5 - New)
-    // We fetch this for ALL properties in the list, as changes happen independently of property creation
-    logEvent('GA4', 'Phase 5: Extracting change history (last 30 days)...');
-    const changeHistory = fetchGA4ChangeHistory(properties, processGA4Change);
-    if (changeHistory.length > 0) {
-      // Always overwrite Change History (or append if you prefer, but history lists can get long)
-      // For this implementation, we will use appendNewRecords but since we don't have a unique ID for changes easily
-      // mapped for deduping in the generic helper, we might want to just Clear & Write for the simplest approach.
-      // However, to stay consistent with the framework, we'll append.
-      // A better approach for history logs is usually "Write Latest", but let's stick to the pattern.
-      const appendChangeResult = appendNewRecords('GA4_CHANGE_HISTORY', changeHistory, {
-        headers: GA4_CHANGE_HISTORY_HEADERS
-      });
-      results.changes = appendChangeResult.recordsAppended;
-      logEvent('GA4', `Changes: ${appendChangeResult.status} - ${appendChangeResult.recordsAppended} appended`);
-    }
-
-    // Record sync state for future incremental audits
-    recordSyncState('GA4', 'Properties', results.properties, 'SUCCESS', isIncremental ? 'INCREMENTAL' : 'FULL');
-    recordSyncState('GA4', 'Dimensions', results.dimensions, 'SUCCESS', isIncremental ? 'INCREMENTAL' : 'FULL');
-    recordSyncState('GA4', 'Metrics', results.metrics, 'SUCCESS', isIncremental ? 'INCREMENTAL' : 'FULL');
-    recordSyncState('GA4', 'Streams', results.streams, 'SUCCESS', isIncremental ? 'INCREMENTAL' : 'FULL');
-    recordSyncState('GA4', 'ChangeHistory', results.changes, 'SUCCESS', isIncremental ? 'INCREMENTAL' : 'FULL');
+    syncResource('dimensions', 'GA4_CUSTOM_DIMENSIONS', GA4_DIMENSIONS_HEADERS, ['customDimensions'], processGA4Dimension);
+    syncResource('metrics', 'GA4_CUSTOM_METRICS', GA4_METRICS_HEADERS, ['customMetrics'], processGA4Metric);
+    syncResource('streams', 'GA4_DATA_STREAMS', GA4_STREAMS_HEADERS, ['dataStreams'], processGA4Stream, enrichStreamsWithEnhancedMeasurement);
+    syncResource('keyEvents', 'GA4_KEY_EVENTS', GA4_KEY_EVENTS_HEADERS, ['keyEvents'], processGA4KeyEvent);
+    syncResource('links', 'GA4_LINKS', GA4_LINKS_HEADERS, ['googleAdsLinks', 'firebaseLinks', 'bigQueryLinks'], processGA4Link);
+    syncResource('audiences', 'GA4_AUDIENCES', GA4_AUDIENCES_HEADERS, ['audiences'], processGA4Audience);
+    syncResource('channelGroups', 'GA4_CHANNEL_GROUPS', GA4_CHANNEL_GROUPS_HEADERS, ['channelGroups'], processGA4ChannelGroup);
+    syncResource('calculatedMetrics', 'GA4_CALCULATED_METRICS', GA4_CALCULATED_METRICS_HEADERS, ['calculatedMetrics'], processGA4CalculatedMetric);
 
     const totalElements = Object.values(results).reduce((sum, count) => sum + count, 0);
     const duration = Date.now() - startTime;
     logSyncEnd('GA4_Complete', totalElements, duration, 'SUCCESS');
+    recordLastSync('GA4');
 
     return {
       records: totalElements,
       status: 'SUCCESS',
       duration: duration,
-      details: results,
-      syncMode: isIncremental ? 'INCREMENTAL' : 'FULL'
+      details: { ...results, failedRequests: failedRequests }
     };
 
   } catch (error) {
     const duration = Date.now() - startTime;
     logSyncEnd('GA4_Complete', 0, duration, 'ERROR');
-
-    // Use granular error handler for better user messaging
-    const authError = handleAuthError('GA4', error);
-    if (authError.status === 'AUTH_FAILED') {
-      logError('GA4', `Authentication error: ${authError.userMessage}`);
-      return {
-        records: 0,
-        status: 'AUTH_FAILED',
-        duration: duration,
-        error: authError.userMessage,
-        actionItems: authError.actionItems
-      };
-    }
-
     logError('GA4', `Complete synchronization failed: ${error.message}`);
-    let errMsg = error.message;
-    if (errMsg.includes('403') || errMsg.includes('401')) {
-      errMsg += ' | SOLUTION: Verify that the "Google Analytics Admin API" is enabled in Google Cloud Console and that the script has OAuth2 permissions.';
+
+    if (error.message.includes('403') || error.message.includes('401')) {
+      error.message += ' | SOLUTION: Verify that the "Google Analytics Admin API" is enabled in Google Cloud Console and that the script has OAuth2 permissions.';
     }
-
-    // Record error state
-    recordSyncState('GA4', 'Properties', 0, 'ERROR', 'FULL');
-
-    // Report error in the primary sheet (only if it's a full audit)
-    writeDataToSheet('GA4_PROPERTIES', GA4_PROPERTIES_HEADERS, null, 'GA4', errMsg);
 
     return {
       records: 0, status: 'ERROR', duration: duration, error: error.message
@@ -235,190 +153,81 @@ function syncGA4Core(options = {}) {
 }
 
 // =================================================================
-// DATA EXTRACTION FUNCTIONS (HELPERS)
+// API REQUESTS
 // =================================================================
 
+/**
+ * Lists the accessible properties with their account, after applying the saved filter.
+ * @returns {Array<{property: Object, account: Object}>}
+ * @throws {Error} If the accounts, or the properties of every account, cannot be read.
+ */
 function getGA4AccountsAndProperties() {
-  try {
-    const auth = getAuthConfig('ga4');
-    const options = { method: 'GET', headers: auth.headers, muteHttpExceptions: true };
+  const { headers } = getAuthConfig('ga4');
+  const filter = PropertiesService.getUserProperties().getProperty('ADDOCU_GA4_PROPERTIES_FILTER') || '';
+  const targetIds = filter.split(',').map(p => p.trim().split('/').pop()).filter(Boolean);
 
-    // Get property filters from configuration
-    const userProperties = PropertiesService.getUserProperties();
-    const propertyFilters = userProperties.getProperty('ADDOCU_GA4_PROPERTIES_FILTER') || '';
-    const targetProperties = propertyFilters ?
-      propertyFilters.split(',').map(p => p.trim()).filter(p => p.length > 0) : [];
+  const [accounts] = fetchAllPages([{ url: `${GA4_API}/v1beta/accounts?pageSize=200`, key: 'accounts' }], headers, 'GA4-Accounts');
+  if (accounts.error) throw new Error(accounts.error);
+  if (accounts.items.length === 0) logWarning('GA4', 'No accessible GA4 accounts found.');
 
-    if (targetProperties.length > 0) {
-      logEvent('GA4', `Applying property filter: ${targetProperties.join(', ')}`);
-    } else {
-      logEvent('GA4', 'No property filters - getting all accessible properties');
-    }
+  // "ancestor" also returns subproperties; "parent" does not
+  const perAccount = fetchAllPages(accounts.items.map(account => ({
+    url: `${GA4_API}/v1beta/properties?filter=ancestor:${account.name}&pageSize=200`,
+    key: 'properties'
+  })), headers, 'GA4-Properties');
 
-    // Get accounts using REST API
-    const accountsUrl = 'https://analyticsadmin.googleapis.com/v1beta/accounts?pageSize=200';
-    const accountsResponse = fetchWithRetry(accountsUrl, options, 'GA4-Accounts');
+  const failures = perAccount.filter(result => result.error);
+  if (failures.length > 0 && failures.length === perAccount.length) throw new Error(failures[0].error);
 
-    if (!accountsResponse.accounts || accountsResponse.accounts.length === 0) {
-      logWarning('GA4', 'No accessible GA4 accounts found.');
-      return [];
-    }
-
-    const allProperties = [];
-    for (const account of accountsResponse.accounts) {
-      try {
-        // Get properties using REST API
-        const propertiesUrl = `https://analyticsadmin.googleapis.com/v1beta/properties?filter=parent:${account.name}&pageSize=200`;
-        const propertiesResponse = fetchWithRetry(propertiesUrl, options, 'GA4-Properties');
-
-        if (propertiesResponse.properties) {
-          for (const property of propertiesResponse.properties) {
-            // Apply filter if exists
-            if (targetProperties.length > 0) {
-              const propertyId = property.name.split('/').pop();
-              const fullPropertyName = `properties/${propertyId}`;
-
-              // Check if this property is in the filter list
-              const isInFilter = targetProperties.some(filter =>
-                filter === fullPropertyName ||
-                filter === propertyId ||
-                filter === property.name
-              );
-
-              if (isInFilter) {
-                allProperties.push({ property, account });
-                logEvent('GA4', `Property included by filter: ${property.displayName} (${fullPropertyName})`);
-              }
-            } else {
-              // No filters, include all
-              allProperties.push({ property, account });
-            }
-          }
-        }
-
-        Utilities.sleep(300); // Pause between accounts
-
-      } catch (e) {
-        logWarning('GA4', `Could not get properties for account ${account.displayName}: ${e.message}`);
-      }
-    }
-
-    if (targetProperties.length > 0) {
-      logEvent('GA4', `Filter applied: ${allProperties.length} properties from ${targetProperties.length} specified`);
-    } else {
-      logEvent('GA4', `No filters: ${allProperties.length} properties found`);
-    }
-
-    return allProperties;
-  } catch (error) {
-    logError('GA4', `Error getting GA4 accounts and properties: ${error.message}`);
-    throw error;
-  }
+  const properties = perAccount
+    .flatMap((result, i) => result.items.map(property => ({ property, account: accounts.items[i] })))
+    .filter(({ property }) => targetIds.length === 0 || targetIds.includes(property.name.split('/').pop()));
+  logEvent('GA4', `${properties.length} properties to audit${targetIds.length ? ` (filter: ${targetIds.join(', ')})` : ''}`);
+  return properties;
 }
 
-function getGA4SubResources(properties, resourceType, processor) {
-  const resourceKeys = {
-    customDimensions: 'customDimensions',
-    customMetrics: 'customMetrics',
-    dataStreams: 'dataStreams'
+const GA4_API = 'https://analyticsadmin.googleapis.com';
+
+// key: name of the list field in the response, which can differ from the URL path.
+// All of them can be read with the analytics.readonly scope.
+const GA4_RESOURCES = {
+  customDimensions: { version: 'v1beta', key: 'customDimensions' },
+  customMetrics: { version: 'v1beta', key: 'customMetrics' },
+  dataStreams: { version: 'v1beta', key: 'dataStreams' },
+  keyEvents: { version: 'v1beta', key: 'keyEvents' },
+  googleAdsLinks: { version: 'v1beta', key: 'googleAdsLinks' },
+  firebaseLinks: { version: 'v1beta', key: 'firebaseLinks' },
+  bigQueryLinks: { version: 'v1alpha', key: 'bigqueryLinks' },
+  audiences: { version: 'v1alpha', key: 'audiences' },
+  channelGroups: { version: 'v1alpha', key: 'channelGroups' },
+  calculatedMetrics: { version: 'v1alpha', key: 'calculatedMetrics' }
+};
+
+/**
+ * Reads one or more resource types from every property and converts them to rows.
+ * @param {Array<{property: Object, account: Object}>} properties - Properties to read.
+ * @param {string[]} types - Keys of GA4_RESOURCES.
+ * @param {Function} processor - Converts (item, property, type) to a row.
+ * @param {Function=} enrich - Adds data to the raw items before they are converted.
+ * @returns {{rows: Object[], failed: number}} Rows and number of failed requests.
+ */
+function getGA4SubResources(properties, types, processor, enrich) {
+  const targets = properties.flatMap(({ property }) => types.map(type => ({ property, type })));
+  const jobs = targets.map(({ property, type }) => {
+    const { version, key } = GA4_RESOURCES[type];
+    return { url: `${GA4_API}/${version}/${property.name}/${type}?pageSize=200`, key: key };
+  });
+  const results = fetchAllPages(jobs, getAuthConfig('ga4').headers, 'GA4');
+  const found = results.flatMap((result, i) => result.items.map(item => ({ item, ...targets[i] })));
+  if (enrich) enrich(found.map(f => f.item));
+  return {
+    rows: found.map(({ item, property, type }) => processor(item, property, type)),
+    failed: results.filter(result => result.error).length
   };
-  const resourceKey = resourceKeys[resourceType];
-  if (!resourceKey) {
-    throw new Error(`Unsupported resource type: ${resourceType}`);
-  }
-
-  const allResources = [];
-  const auth = getAuthConfig('ga4');
-  const baseOptions = { method: 'GET', headers: auth.headers, muteHttpExceptions: true };
-  // Batch 5 properties per UrlFetchApp.fetchAll call; falls back to fetchWithRetry on 429/5xx.
-  const BATCH_SIZE = 5;
-
-  for (let i = 0; i < properties.length; i += BATCH_SIZE) {
-    const batch = properties.slice(i, i + BATCH_SIZE);
-    const requests = batch.map(({ property }) => ({
-      url: `https://analyticsadmin.googleapis.com/v1beta/${property.name}/${resourceType}?pageSize=200`,
-      ...baseOptions
-    }));
-
-    let responses;
-    try {
-      responses = UrlFetchApp.fetchAll(requests);
-    } catch (e) {
-      logWarning('GA4', `Batch fetch failed for '${resourceType}', falling back sequentially: ${e.message}`);
-      responses = null;
-    }
-
-    for (let j = 0; j < batch.length; j++) {
-      const { property, account } = batch[j];
-      const url = requests[j].url;
-      try {
-        let data;
-        if (responses && responses[j].getResponseCode() === 200) {
-          data = JSON.parse(responses[j].getContentText());
-        } else {
-          data = fetchWithRetry(url, baseOptions, `GA4-${resourceType}`);
-        }
-        if (data && data[resourceKey]) {
-          for (const item of data[resourceKey]) {
-            allResources.push(processor(item, property, account));
-          }
-        }
-      } catch (e) {
-        logWarning('GA4', `Could not get '${resourceType}' for property ${property.displayName}: ${e.message}`);
-      }
-    }
-  }
-  return allResources;
-}
-
-function fetchGA4ChangeHistory(properties, processor) {
-  const allChanges = [];
-  const auth = getAuthConfig('ga4');
-  const options = { method: 'POST', headers: auth.headers, muteHttpExceptions: true };
-
-  // Calculate 30 days ago
-  const thirtyDaysAgo = new Date();
-  thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
-  const earliestChangeTime = thirtyDaysAgo.toISOString();
-
-  for (const { property, account } of properties) {
-    try {
-      // POST request to searchChangeHistoryEvents (stable in v1beta)
-      // Note: The endpoint is on the account resource, not property. We filter by property in the payload.
-      const accountId = account.name.split('/').pop();
-      const url = `https://analyticsadmin.googleapis.com/v1beta/accounts/${accountId}:searchChangeHistoryEvents`;
-
-      const payload = {
-        property: property.name, // Filter by specific property
-        earliestChangeTime: earliestChangeTime,
-        pageSize: 50 // Fetch last 50 changes per property to avoid request timeouts
-      };
-
-      const payloadOptions = {
-        ...options,
-        payload: JSON.stringify(payload),
-        headers: { ...options.headers, 'Content-Type': 'application/json' }
-      };
-
-      const response = fetchWithRetry(url, payloadOptions, 'GA4-ChangeHistory');
-
-      if (response && response.changeHistoryEvents) {
-        for (const event of response.changeHistoryEvents) {
-          allChanges.push(processor(event, property));
-        }
-      }
-
-      Utilities.sleep(100);
-
-    } catch (e) {
-      logWarning('GA4', `Could not get Change History for property ${property.displayName}: ${e.message}`);
-    }
-  }
-  return allChanges;
 }
 
 // =================================================================
-// DATA PROCESSING FUNCTIONS (TRANSFORMATION)
+// API RESOURCES TO SHEET ROWS
 // =================================================================
 
 function processGA4Property(property, account) {
@@ -427,23 +236,21 @@ function processGA4Property(property, account) {
     'Property Name': property.displayName || 'Unnamed',
     'Property ID': propertyId,
     'Property Path': property.name,
-    'Property Type': property.propertyType || 'ORDINARY_PROPERTY',
     'Account Name': account.displayName,
     'Account Path': account.name,
     'Currency Code': property.currencyCode || 'N/A',
     'Time Zone': property.timeZone || 'N/A',
     'Created Time': formatDate(property.createTime),
     'Update Time': formatDate(property.updateTime),
-    'Expire Time': formatDate(property.expireTime) || '',
     'Industry Category': property.industryCategory || 'N/A',
     'Service Level': property.serviceLevel || 'STANDARD',
     'Analytics URL': `https://analytics.google.com/analytics/web/#/p${propertyId}`,
     'Streams URL': `https://analytics.google.com/analytics/web/#/a${account.name.split('/').pop()}p${propertyId}/admin/streams`,
     'Parent': property.parent || account.name,
-    'Delete Time': formatDate(property.deleteTime) || '',
+    'Delete Time': formatDate(property.deleteTime),
     'Data Retention': property.dataRetentionSettings?.eventDataRetention || 'N/A',
     'Reset User Data': property.dataRetentionSettings?.resetUserDataOnNewActivity || false,
-    'Notes': `Account: ${account.displayName} | Level: ${property.serviceLevel} | Type: ${property.propertyType || 'ORDINARY'}`
+    'Notes': `Account: ${account.displayName} | Level: ${property.serviceLevel}`
   };
 }
 
@@ -459,7 +266,7 @@ function processGA4Dimension(dimension, property) {
     'Archive Time': dimension.archiveTime ? 'Archived' : 'Active',
     'Property Created': formatDate(property.createTime),
     'Property Updated': formatDate(property.updateTime),
-    'Notes': `${dimension.scope} | ${dimension.archiveTime ? '🗄️ Archived' : '✅ Active'}`
+    'Notes': `${dimension.scope} | ${dimension.archiveTime ? 'Archived' : 'Active'}`
   };
 }
 
@@ -475,12 +282,11 @@ function processGA4Metric(metric, property) {
     'Archive Time': metric.archiveTime ? 'Archived' : 'Active',
     'Property Created': formatDate(property.createTime),
     'Property Updated': formatDate(property.updateTime),
-    'Notes': `${metric.measurementUnit} | ${metric.archiveTime ? '🗄️ Archived' : '✅ Active'}`
+    'Notes': `${metric.measurementUnit} | ${metric.archiveTime ? 'Archived' : 'Active'}`
   };
 }
 
 function processGA4Stream(stream, property) {
-  const firebaseAppId = stream.webStreamData?.firebaseAppId || stream.androidAppStreamData?.firebaseAppId || stream.iosAppStreamData?.firebaseAppId || '';
   return {
     'Property Name': property.displayName,
     'Property ID': property.name.split('/').pop(),
@@ -488,42 +294,149 @@ function processGA4Stream(stream, property) {
     'Stream Type': stream.type,
     'Stream ID': stream.name.split('/').pop(),
     'Measurement ID / Package / Bundle': stream.webStreamData?.measurementId || stream.androidAppStreamData?.packageName || stream.iosAppStreamData?.bundleId || '',
-    'Firebase App ID': firebaseAppId,
     'Default URI': stream.webStreamData?.defaultUri || '',
     'Stream Created': formatDate(stream.createTime),
     'Stream Updated': formatDate(stream.updateTime),
     'Property Created': formatDate(property.createTime),
     'Property Updated': formatDate(property.updateTime),
-    'Notes': `Type: ${stream.type} | Created: ${formatDate(stream.createTime)}${firebaseAppId ? ' | Firebase: ' + firebaseAppId : ''}`
+    'Notes': `Type: ${stream.type} | Created: ${formatDate(stream.createTime)}`,
+    ...describeEnhancedMeasurement(stream.enhancedMeasurement)
   };
 }
 
-function processGA4Change(changeEvent, property) {
-  // Extract changes summary
-  let changesDesc = 'No details';
-  if (changeEvent.changes && changeEvent.changes.length > 0) {
-    changesDesc = changeEvent.changes.map(c => {
-      const field = c.resourceAfterChange ? Object.keys(c.resourceAfterChange).join(', ') : 'Deleted Resource';
-      return `${c.action} ${field}`;
-    }).join('; ');
-  }
+/**
+ * Adds dataRetentionSettings to each property. Left undefined if the request fails.
+ */
+function enrichPropertiesWithRetention(properties) {
+  const jobs = properties.map(({ property }) => ({ url: `${GA4_API}/v1beta/${property.name}/dataRetentionSettings` }));
+  fetchAllPages(jobs, getAuthConfig('ga4').headers, 'GA4-DataRetention').forEach((result, i) => {
+    properties[i].property.dataRetentionSettings = result.items[0];
+  });
+}
 
-  // Determine resource type and name from the first change (usually grouped)
-  const firstChange = changeEvent.changes ? changeEvent.changes[0] : {};
-  const resourceName = firstChange.resourceAfterChange ?
-    (firstChange.resourceAfterChange.displayName || firstChange.resource || 'Unknown Resource') :
-    (firstChange.resourceBeforeChange ? firstChange.resourceBeforeChange.displayName : 'Deleted Resource');
+/**
+ * Adds the enhanced measurement settings to web streams. App streams do not have them.
+ */
+function enrichStreamsWithEnhancedMeasurement(streams) {
+  const webStreams = streams.filter(stream => stream.type === 'WEB_DATA_STREAM');
+  const jobs = webStreams.map(stream => ({ url: `${GA4_API}/v1alpha/${stream.name}/enhancedMeasurementSettings` }));
+  fetchAllPages(jobs, getAuthConfig('ga4').headers, 'GA4-EnhancedMeasurement').forEach((result, i) => {
+    webStreams[i].enhancedMeasurement = result.items[0];
+  });
+}
 
-  return {
-    'Change Time': formatDate(changeEvent.changeTime),
-    'Property Name': property.displayName,
-    'Property ID': property.name.split('/').pop(),
-    'Actor Email': changeEvent.userActorEmail || 'System/Unknown',
-    'Actor Type': changeEvent.actorType || 'UNKNOWN',
-    'Action': firstChange.action || 'UNKNOWN',
-    'Resource Type': firstChange.resource || 'Unknown',
-    'Resource Name': resourceName,
-    'Changes': changesDesc,
-    'Notes': `ID: ${changeEvent.id}`
+/**
+ * Converts enhanced measurement settings to their two sheet columns.
+ */
+function describeEnhancedMeasurement(settings) {
+  if (!settings) return { 'Enhanced Measurement': 'N/A', 'Enhanced Events': '' };
+  const events = {
+    scrollsEnabled: 'Scrolls', outboundClicksEnabled: 'Outbound clicks', siteSearchEnabled: 'Site search',
+    videoEngagementEnabled: 'Video', fileDownloadsEnabled: 'File downloads',
+    pageChangesEnabled: 'Page changes', formInteractionsEnabled: 'Forms'
   };
+  return {
+    'Enhanced Measurement': settings.streamEnabled ? 'On' : 'Off',
+    'Enhanced Events': Object.keys(events).filter(field => settings[field]).map(field => events[field]).join(', ')
+  };
+}
+
+function processGA4Link(link, property, type) {
+  let linkType = 'Firebase';
+  let details = 'Firebase project link';
+  if (type === 'googleAdsLinks') {
+    linkType = 'Google Ads';
+    details = `Personalization: ${link.adsPersonalizationEnabled ? 'Yes' : 'No'}${link.canManageClients ? ' | MCC' : ''}`;
+  } else if (type === 'bigQueryLinks') {
+    linkType = 'BigQuery';
+    const exports = [];
+    if (link.dailyExportEnabled) exports.push('Daily');
+    if (link.streamingExportEnabled) exports.push('Streaming');
+    if (link.freshDailyExportEnabled) exports.push('Fresh Daily');
+    details = `${exports.join(', ') || 'Disabled'}${link.datasetLocation ? ' | ' + link.datasetLocation : ''}`;
+  }
+  return {
+    'Property Name': property.displayName || 'Unnamed',
+    'Property ID': property.name.split('/').pop(),
+    'Link Type': linkType,
+    'Target Resource': link.project || link.customerId || link.name || '',
+    'Details': details,
+    'Created Time': formatDate(link.createTime)
+  };
+}
+
+function processGA4Audience(audience, property) {
+  return {
+    'Property Name': property.displayName || 'Unnamed',
+    'Property ID': property.name.split('/').pop(),
+    'Audience Name': audience.displayName,
+    'Audience ID': audience.name.split('/').pop(),
+    'Description': audience.description,
+    'Membership Days': audience.membershipDurationDays,
+    'Ads Personalization': !!audience.adsPersonalizationEnabled,
+    'Exclusion Duration': audience.exclusionDurationMode,
+    'Trigger Event': audience.eventTrigger?.eventName,
+    'Created Time': formatDate(audience.createTime)
+  };
+}
+
+function processGA4ChannelGroup(group, property) {
+  return {
+    'Property Name': property.displayName || 'Unnamed',
+    'Property ID': property.name.split('/').pop(),
+    'Group Name': group.displayName,
+    'Group ID': group.name.split('/').pop(),
+    'Description': group.description,
+    'Primary': !!group.primary,
+    'System Defined': !!group.systemDefined,
+    'Channels': (group.groupingRule || []).map(rule => rule.displayName).join(', ')
+  };
+}
+
+function processGA4CalculatedMetric(metric, property) {
+  return {
+    'Property Name': property.displayName || 'Unnamed',
+    'Property ID': property.name.split('/').pop(),
+    'Display Name': metric.displayName,
+    'Metric ID': metric.calculatedMetricId,
+    'Formula': metric.formula,
+    'Metric Unit': metric.metricUnit,
+    'Description': metric.description,
+    'Restricted Type': (metric.restrictedMetricType || []).join(', '),
+    'Invalid Reference': !!metric.invalidMetricReference
+  };
+}
+
+function processGA4KeyEvent(keyEvent, property) {
+  const dv = keyEvent.defaultValue;
+  const defaultVal = dv && dv.numericValue !== undefined
+    ? `${dv.numericValue} ${dv.currencyCode || ''}`.trim()
+    : '';
+  return {
+    'Property Name': property.displayName || 'Unnamed',
+    'Property ID': property.name.split('/').pop(),
+    'Event Name': keyEvent.eventName || '',
+    'Custom': keyEvent.custom ? 'Yes' : 'No',
+    'Counting Method': keyEvent.countingMethod || '',
+    'Deletable': keyEvent.deletable ? 'Yes' : 'No',
+    'Default Value': defaultVal,
+    'Created Time': formatDate(keyEvent.createTime)
+  };
+}
+
+// =================================================================
+// SHEET OUTPUT
+// =================================================================
+
+/**
+ * Replaces the content of a sheet. With no rows, only the headers are written.
+ */
+function writeDataToSheet(sheetName, headers, dataObjects) {
+  if (!dataObjects || dataObjects.length === 0) {
+    logWarning('GA4', `No data to write to sheet ${sheetName}.`);
+    writeToSheet(sheetName, headers, [], true);
+    return;
+  }
+  const dataAsArrays = dataObjects.map(obj => headers.map(header => obj[header] ?? ''));
+  writeToSheet(sheetName, headers, dataAsArrays, true);
 }

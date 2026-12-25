@@ -29,19 +29,12 @@
     "https://www.googleapis.com/auth/analytics.readonly",
     "https://www.googleapis.com/auth/tagmanager.readonly",
     "https://www.googleapis.com/auth/datastudio",
-    "https://www.googleapis.com/auth/script.container.ui",
-    "https://www.googleapis.com/auth/webmasters.readonly",
-    "https://www.googleapis.com/auth/youtube.readonly",
-    "https://www.googleapis.com/auth/business.manage",
-    "https://www.googleapis.com/auth/adwords",
-    "https://www.googleapis.com/auth/content",
-    "https://www.googleapis.com/auth/bigquery.readonly",
-    "https://www.googleapis.com/auth/adsense.readonly"
+    "https://www.googleapis.com/auth/script.container.ui"
   ],
   "addOns": {
     "common": {
       "name": "Addocu",
-      "logoUrl": "https://raw.githubusercontent.com/Addocu/addocu/main/docs/addocu_logo.png",
+      "logoUrl": "https://drive.google.com/uc?export=view&id=1ipZNfnUMatmgMGT3Vtn8ferV0n-Afr8P",
       "layoutProperties": {
         "primaryColor": "#1A5DBB",
         "secondaryColor": "#00AEEF"
@@ -49,6 +42,9 @@
       "useLocaleFromApp": true
     },
     "sheets": {
+      "homepageTrigger": {
+        "runFunction": "openConfigurationSidebar"
+      },
       "onFileScopeGrantedTrigger": {
         "runFunction": "onFileScopeGranted"
       }
@@ -59,17 +55,8 @@
     "https://datastudio.googleapis.com/",
     "https://tagmanager.googleapis.com/",
     "https://www.googleapis.com/",
-    "https://www.googleapis.com/youtube/v3/",
-    "https://searchconsole.googleapis.com/",
-    "https://googleads.googleapis.com/",
-    "https://mybusinessaccountmanagement.googleapis.com/",
-    "https://mybusinessbusinessinformation.googleapis.com/",
-    "https://merchantapi.googleapis.com/",
-    "https://bigquery.googleapis.com/",
-    "https://adsense.googleapis.com/",
     "https://fonts.googleapis.com/",
     "https://fonts.gstatic.com/",
-    "https://cdnjs.cloudflare.com/",
     "https://raw.githubusercontent.com/",
     "https://drive.google.com/",
     "https://googleusercontent.com/"
